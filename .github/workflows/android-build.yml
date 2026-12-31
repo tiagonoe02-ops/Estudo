@@ -18,6 +18,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Locate Android project
+        shell: bash
+        run: |
+          PROJECT_DIR=""
+
+          SETTINGS=$(find . -type f -name "settings.gradle.kts" \
+            -not -path "./.git/*" -print -quit)
+
+          if [ -n "$SETTINGS" ]; then
+            PROJECT_DIR=$(dirname "$SETTINGS")
+          else
+            ZIP_FILE=$(find . -type f -iname "*.zip" \
+              -not -path "./.git/*" -print -quit)
+
+            if [ -z "$ZIP_FILE" ]; then
+              echo "Android project or ZIP file not found."
+              exit 1
+            fi
+
+            mkdir -p "$RUNNER_TEMP/study-project"
+            unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/study-project"
+
+            SETTINGS=$(find "$RUNNER_TEMP/study-project" \
+              -type f -name "settings.gradle.kts" -print -quit)
+
+            if [ -z "$SETTINGS" ]; then
+              echo "Gradle settings file not found in ZIP."
+              exit 1
+            fi
+
+            PROJECT_DIR=$(dirname "$SETTINGS")
+          fi
+
+          echo "Project found in: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -26,41 +62,32 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: ''
 
-      - name: Install Android SDK 37
+      - name: Install Android SDK
+        shell: bash
         run: |
-          sdkmanager --install \
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -name sdkmanager -type f -print -quit)
+
+          "$SDKMANAGER" --install \
             "platforms;android-37.0" \
             "build-tools;36.0.0"
-
-      - name: Create debug keystore
-        run: |
-          keytool -genkeypair \
-            -v \
-            -keystore debug.keystore \
-            -storetype JKS \
-            -storepass android \
-            -alias androiddebugkey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-daemon
+      - name: Build Study Pro AI APK
+        shell: bash
+        run: |
+          cd "$PROJECT_DIR"
+          gradle :app:assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Study-Pro-AI-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: '**/app/build/outputs/apk/debug/app-debug.apk'
           if-no-files-found: error
           retention-days: 30
