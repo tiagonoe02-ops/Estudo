@@ -20,7 +20,6 @@ jobs:
           ls -la
           unzip -o study-pro-ai.zip
           ls -la
-          # Move o conteúdo para a raiz se estiver dentro de uma subpasta
           if [ -d "study-pro-ai" ]; then
             mv study-pro-ai/* .
             mv study-pro-ai/.* . 2>/dev/null || true
@@ -36,10 +35,22 @@ jobs:
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses
+        run: |
+          # Instala cmdline-tools se não existir
+          if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
+            mkdir -p $ANDROID_HOME/cmdline-tools
+            cd $ANDROID_HOME/cmdline-tools
+            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q commandlinetools-linux-11076708_latest.zip
+            mv cmdline-tools latest
+            rm commandlinetools-linux-11076708_latest.zip
+          fi
+          
+          # Aceita licenças
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          
+          # Instala componentes necessários
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
