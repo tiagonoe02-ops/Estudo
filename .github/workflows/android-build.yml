@@ -15,6 +15,19 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Extract project ZIP
+        run: |
+          ls -la
+          unzip -o study-pro-ai.zip
+          ls -la
+          # Move o conteúdo para a raiz se estiver dentro de uma subpasta
+          if [ -d "study-pro-ai" ]; then
+            mv study-pro-ai/* .
+            mv study-pro-ai/.* . 2>/dev/null || true
+            rmdir study-pro-ai
+          fi
+          ls -la
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
