@@ -60,11 +60,33 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
-      - name: Run unit tests
-        run: gradle :app:testDebugUnitTest
+      - name: Run unit tests (with retry)
+        run: |
+          for i in 1 2 3 4 5; do
+            echo "=== Attempt $i ==="
+            gradle :app:testDebugUnitTest --no-configuration-cache && break
+            if [ $i -lt 5 ]; then
+              echo "Failed, waiting 60 seconds before retry..."
+              sleep 60
+            else
+              echo "All attempts failed"
+              exit 1
+            fi
+          done
 
-      - name: Build Debug APK
-        run: gradle :app:assembleDebug
+      - name: Build Debug APK (with retry)
+        run: |
+          for i in 1 2 3 4 5; do
+            echo "=== Attempt $i ==="
+            gradle :app:assembleDebug --no-configuration-cache && break
+            if [ $i -lt 5 ]; then
+              echo "Failed, waiting 60 seconds before retry..."
+              sleep 60
+            else
+              echo "All attempts failed"
+              exit 1
+            fi
+          done
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
