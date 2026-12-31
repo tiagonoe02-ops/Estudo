@@ -1,3 +1,4 @@
+
 name: Study Pro AI - Android APK
 
 on:
@@ -33,7 +34,7 @@ jobs:
               -not -path "./.git/*" -print -quit)
 
             if [ -z "$ZIP_FILE" ]; then
-              echo "Android project or ZIP file not found."
+              echo "Android project or ZIP not found."
               exit 1
             fi
 
@@ -44,14 +45,14 @@ jobs:
               -type f -name "settings.gradle.kts" -print -quit)
 
             if [ -z "$SETTINGS" ]; then
-              echo "Gradle settings file not found in ZIP."
+              echo "Gradle settings file not found."
               exit 1
             fi
 
             PROJECT_DIR=$(dirname "$SETTINGS")
           fi
 
-          echo "Project found in: $PROJECT_DIR"
+          echo "Project found: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
@@ -73,12 +74,27 @@ jobs:
             "platforms;android-37.0" \
             "build-tools;36.0.0"
 
+      - name: Create debug keystore
+        shell: bash
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore "$PROJECT_DIR/debug.keystore" \
+            -storetype JKS \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
 
-      - name: Build Study Pro AI APK
+      - name: Build Study Pro AI
         shell: bash
         run: |
           cd "$PROJECT_DIR"
@@ -88,6 +104,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Study-Pro-AI-APK
-          path: '**/app/build/outputs/apk/debug/app-debug.apk'
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
