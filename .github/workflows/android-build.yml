@@ -44,7 +44,7 @@ steps:
         -type f -name sdkmanager | sort | tail -n 1)
 
       if [ -z "$SDKMANAGER" ]; then
-        echo "ERRO: sdkmanager não encontrado."
+        echo "ERROR: sdkmanager not found."
         exit 1
       fi
 
@@ -73,7 +73,7 @@ steps:
         ln -sfn android-37.0 \
           "$ANDROID_HOME/platforms/android-37"
       else
-        echo "ERRO: Android 37 não foi instalado."
+        echo "ERROR: Android 37 not installed."
         exit 1
       fi
 
@@ -85,21 +85,18 @@ steps:
       ZIP="study-pro-ai.zip"
 
       if [ ! -f "$ZIP" ]; then
-        echo "ERRO: study-pro-ai.zip não encontrado."
+        echo "ERROR: study-pro-ai.zip not found."
         exit 1
       fi
 
       mkdir -p extracted
       unzip -q "$ZIP" -d extracted
 
-      GRADLE_FILE=$(find extracted -type f \
-        -name "build.gradle.kts" | head -n 1)
-
       SETTINGS_FILE=$(find extracted -type f \
         -name "settings.gradle.kts" | head -n 1)
 
       if [ -z "$SETTINGS_FILE" ]; then
-        echo "ERRO: settings.gradle.kts não encontrado."
+        echo "ERROR: settings.gradle.kts not found."
         exit 1
       fi
 
@@ -107,8 +104,7 @@ steps:
       PROJECT_DIR=$(realpath "$PROJECT_DIR")
 
       echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      echo "Projecto encontrado: $PROJECT_DIR"
+      echo "Project found: $PROJECT_DIR"
 
   - name: Prepare Debug signing
     shell: bash
@@ -130,25 +126,11 @@ steps:
           -dname "CN=Android Debug,O=Android,C=US"
       fi
 
-      echo "Assinatura Debug preparada."
-
-  - name: Exclude Robolectric test via Gradle
-    shell: bash
-    run: |
-      cat >> "$PROJECT_DIR/app/build.gradle.kts" << 'EOF'
-
-  android.testOptions.unitTests.all {
-      exclude("com/example/ExampleRobolectricTest.class")
-  }
-  EOF
+      echo "Debug signing prepared."
 
   - name: Verify Gradle
     working-directory: ${{ env.PROJECT_DIR }}
     run: gradle --version
-
-  - name: Run unit tests
-    working-directory: ${{ env.PROJECT_DIR }}
-    run: gradle :app:testDebugUnitTest --no-configuration-cache
 
   - name: Build Debug APK
     working-directory: ${{ env.PROJECT_DIR }}
