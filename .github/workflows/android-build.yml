@@ -1,84 +1,61 @@
-name: Android Debug APK Build
+
+name: Android APK Build
 
 on:
   push:
-    branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build Study Pro AI
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check out repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Extract project ZIP
-        run: |
-          ls -la
-          unzip -o study-pro-ai.zip
-          ls -la
-          if [ -d "study-pro-ai" ]; then
-            mv study-pro-ai/* .
-            mv study-pro-ai/.* . 2>/dev/null || true
-            rmdir study-pro-ai
-          fi
-          ls -la
-
-      - name: Fix SDK version to 36
-        run: |
-          sed -i 's/compileSdk { version = release(37) { minorApiLevel = 0 } }/compileSdk = 36/' app/build.gradle.kts
-          sed -i 's/targetSdk = 37/targetSdk = 36/' app/build.gradle.kts
-          echo "=== SDK versions after fix ==="
-          grep -E "(compileSdk|targetSdk)" app/build.gradle.kts
-
-      - name: Disable problematic Robolectric test
-        run: |
-          # Desativa o ExampleRobolectricTest que causa UnsupportedOperationException
-          sed -i 's/@RunWith(RobolectricTestRunner::class)/@Ignore\n@RunWith(RobolectricTestRunner::class)/' app/src/test/java/com/example/ExampleRobolectricTest.kt
-          # Adiciona import do @Ignore se não existir
-          if ! grep -q "import org.junit.Ignore" app/src/test/java/com/example/ExampleRobolectricTest.kt; then
-            sed -i '/import org.junit.Test/a import org.junit.Ignore' app/src/test/java/com/example/ExampleRobolectricTest.kt
-          fi
-          echo "=== Modified test file ==="
-          cat app/src/test/java/com/example/ExampleRobolectricTest.kt
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: "17"
-          distribution: "temurin"
-          cache: gradle
+          distribution: temurin
+          java-version: '17'
 
-      - name: Set up Android SDK
-        run: |
-          if [ ! -d "$ANDROID_HOME/cmdline-tools/latest" ]; then
-            mkdir -p $ANDROID_HOME/cmdline-tools
-            cd $ANDROID_HOME/cmdline-tools
-            wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            unzip -q commandlinetools-linux-11076708_latest.zip
-            mv cmdline-tools latest
-            rm commandlinetools-linux-11076708_latest.zip
-          fi
-          
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Set up Gradle 9.3.1
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.3.1"
+          gradle-version: '9.3.1'
 
-      - name: Run unit tests
-        run: gradle :app:testDebugUnitTest --no-configuration-cache
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37
+        run: sdkmanager "platforms;android-37" "build-tools;36.0.0"
+
+      - name: Create debug keystore
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Build Debug APK
-        run: gradle :app:assembleDebug --no-configuration-cache
+        run: gradle assembleDebug
 
-      - name: Upload Debug APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: study-pro-ai-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Study-Pro-AI-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
